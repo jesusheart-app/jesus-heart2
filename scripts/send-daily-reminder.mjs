@@ -10,7 +10,7 @@ initializeApp({ credential: cert(JSON.parse(serviceAccountJson)) });
 
 const db = getFirestore();
 const messaging = getMessaging();
-const appUrl = "https://jesusheart-app.github.io/jesus-heart2/?open=bible-check";
+const appUrl = "https://jesusheart-app.github.io/jesus-heart2/?open=today-word";
 const forceSend = process.env.FORCE_SEND === "true";
 
 const messages = [
@@ -25,7 +25,7 @@ const messages = [
   "오늘 읽은 말씀을 잊기 전에 기록해 보세요.",
   "말씀을 읽고 우리 공동체와 함께 걸어가요.",
   "오늘도 말씀 안에서 평안을 누리세요.",
-  "잠들기 전 오늘의 말씀을 돌아보세요.",
+  "오늘 하루도 말씀을 마음에 품고 지내보세요.",
   "작은 말씀 습관이 우리 마음을 든든하게 세워줍니다.",
   "오늘 하나님께서 주시는 말씀에 귀 기울여 보세요.",
   "말씀을 읽으셨다면 오늘의 체크를 남겨주세요.",

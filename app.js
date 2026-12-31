@@ -62,6 +62,8 @@ let wordRoomPlans = [];
 let showAllWordRoomPlans = false;
 let wordRoomPlanMonth = new Date();
 let wordRoomPlanDate = new Date();
+let homeTodayWordRequest = 0;
+let pendingWordRoomCommentId = null;
 const WORD_ROOM_PLAN_NOTE_MAX_LENGTH = 3000;
 let memoryPassage = null;
 let memoryChunks = [];
@@ -318,13 +320,18 @@ async function routeAuthenticatedUser(user) {
     // 회원 명단 동기화가 늦어져도 홈 화면 사용을 막지 않습니다.
   });
 
-  if (new URLSearchParams(window.location.search).get("open") === "bible-check") {
+  const openTarget = new URLSearchParams(window.location.search).get("open");
+  if (openTarget === "bible-check" || openTarget === "today-word") {
     history.replaceState(
       { screenId: "home-screen" },
       "",
       window.location.pathname
     );
-    await openBibleCheck();
+    if (openTarget === "bible-check") {
+      await openBibleCheck();
+    } else {
+      await openTodayWordFromNotification();
+    }
   }
 }
 
@@ -1798,6 +1805,7 @@ async function renderCommunityPrayerReactions(prayer, container) {
   if (isAuthor) {
     communityPrayerReactionTypes.forEach(({ countField, emoji, label }) => {
       const count = Number(prayer[countField] || 0);
+      if (count === 0) return;
       const display = document.createElement("span");
       display.className = "prayer-reaction-count";
       display.textContent = `${emoji} ${count}`;
@@ -2948,6 +2956,7 @@ async function renderCommunityGratitudeReactions(
   if (isAuthor) {
     communityGratitudeReactionTypes.forEach(({ countField, emoji, label }) => {
       const count = Number(gratitude[countField] || 0);
+      if (count === 0) return;
       const display = document.createElement("span");
       display.className = "prayer-reaction-count";
       display.textContent = `${emoji} ${count}`;
@@ -4051,13 +4060,15 @@ function getPreviousWordRoomPlanDate(date) {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() - 1);
 }
 
-function formatWordRoomPlanRange(endDate) {
-  if (localDateKey(endDate) === getTodayDateKey()) return "오늘";
-  const startDate = getPreviousWordRoomPlanDate(endDate);
-  const formatDate = (date) => date.toLocaleDateString("ko-KR", {
+function formatWordRoomActiveDate(date) {
+  const dateKey = localDateKey(date);
+  if (dateKey === getTodayDateKey()) return "오늘";
+  const label = date.toLocaleDateString("ko-KR", {
     month: "long", day: "numeric"
   });
-  return `${formatDate(startDate)} ~ ${formatDate(endDate)}`;
+  return dateKey === localDateKey(getPreviousWordRoomPlanDate(new Date()))
+    ? "어제 · " + label
+    : label;
 }
 
 function formatWordRoomCommentTime(createdAt) {
@@ -4068,8 +4079,10 @@ function formatWordRoomCommentTime(createdAt) {
 }
 
 function renderPreviousWordRoomPlanSummary(plan, room, list) {
-  const card = document.createElement("article");
+  const card = document.createElement("button");
+  card.type = "button";
   card.className = "word-room-previous-plan-summary";
+  card.addEventListener("click", () => showWordRoomPlanDate(date));
 
   const date = new Date(plan.date + "T00:00:00");
   const yesterday = getPreviousWordRoomPlanDate(new Date());
@@ -4087,7 +4100,11 @@ function renderPreviousWordRoomPlanSummary(plan, room, list) {
   status.textContent = "읽음 · 나눔 현황을 불러오는 중...";
   status.setAttribute("aria-live", "polite");
 
-  card.append(dateLabel, passage, status);
+  const link = document.createElement("span");
+  link.className = "word-room-previous-plan-link";
+  link.textContent = "말씀과 나눔 보기 ›";
+
+  card.append(dateLabel, passage, status, link);
   list.append(card);
 
   Promise.all([
@@ -4102,6 +4119,27 @@ function renderPreviousWordRoomPlanSummary(plan, room, list) {
   }).catch(() => {
     status.textContent = "읽음·나눔 현황을 불러오지 못했습니다.";
   });
+}
+
+function appendWordRoomPlanNote(body, content) {
+  const note = document.createElement("p");
+  note.className = "word-room-plan-note-text";
+  note.textContent = content;
+  body.append(note);
+  if (content.length <= 150 && content.split("\n").length <= 5) return;
+
+  note.classList.add("collapsed");
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "community-content-toggle";
+  toggle.textContent = "내용 더 보기";
+  toggle.setAttribute("aria-expanded", "false");
+  toggle.addEventListener("click", () => {
+    const isCollapsed = note.classList.toggle("collapsed");
+    toggle.textContent = isCollapsed ? "내용 더 보기" : "접기";
+    toggle.setAttribute("aria-expanded", String(!isCollapsed));
+  });
+  body.append(toggle);
 }
 
 function renderWordRoomPlans(plans, room) {
@@ -4128,7 +4166,7 @@ function renderWordRoomPlans(plans, room) {
   } else {
     document.getElementById("word-room-plan-date-title").textContent =
       isWordRoom
-        ? formatWordRoomPlanRange(wordRoomPlanDate)
+        ? formatWordRoomActiveDate(wordRoomPlanDate)
         : formatWordRoomPlanDate(wordRoomPlanDate);
     const previousButton = document.getElementById("word-room-plan-previous-button");
     const nextButton = document.getElementById("word-room-plan-next-button");
@@ -4150,6 +4188,12 @@ function renderWordRoomPlans(plans, room) {
     return;
   }
 
+  // 이전 날 요약은 오늘 댓글에 묻히지 않도록 맨 위에 둡니다.
+  if (isRecentWordRoomView) {
+    plans.filter((plan) => plan.date !== activeDateKey)
+      .forEach((plan) => renderPreviousWordRoomPlanSummary(plan, room, list));
+  }
+
   if (isRecentWordRoomView && !plans.some((plan) => plan.date === activeDateKey)) {
     const empty = document.createElement("p");
     empty.className = "word-room-empty word-room-active-plan-empty";
@@ -4160,10 +4204,7 @@ function renderWordRoomPlans(plans, room) {
   }
 
   plans.forEach((plan) => {
-    if (isRecentWordRoomView && plan.date !== activeDateKey) {
-      renderPreviousWordRoomPlanSummary(plan, room, list);
-      return;
-    }
+    if (isRecentWordRoomView && plan.date !== activeDateKey) return;
     const card = document.createElement("details");
     card.className = "word-room-plan-card";
     card.open = !showAllWordRoomPlans;
@@ -4177,9 +4218,7 @@ function renderWordRoomPlans(plans, room) {
     const body = document.createElement("div");
     body.className = "word-room-plan-body";
     if (plan.note) {
-      const note = document.createElement("p");
-      note.textContent = plan.note;
-      body.append(note);
+      appendWordRoomPlanNote(body, plan.note);
     }
     if (canManageWordRoom(room)) {
       const actions = document.createElement("div");
@@ -4330,6 +4369,11 @@ async function deleteWordRoomPlanComment(room, plan, comment, container) {
   } catch { setMessage("word-room-detail-message", "말씀 나눔을 삭제하지 못했습니다.", "error"); }
 }
 
+// 0이 반응 없음으로 읽히지 않도록, 반응이 있을 때만 숫자를 붙입니다.
+function formatReactionLabel(label, count) {
+  return Number(count) > 0 ? label + " " + count : label;
+}
+
 async function renderWordRoomPlanComments(room, plan, container) {
   container.replaceChildren();
   const isMember = room.memberUids.includes(auth.currentUser.uid);
@@ -4361,10 +4405,21 @@ async function renderWordRoomPlanComments(room, plan, container) {
     checkPanel.append(checkMessage, checkButton);
     container.append(checkPanel);
   }
+  if (isMember) {
+    const textarea = document.createElement("textarea");
+    textarea.maxLength = 1000;
+    textarea.rows = 3;
+    textarea.placeholder = getWordRoomType(room) === "prayer"
+      ? "함께 나눌 기도 제목이나 기도 내용을 남겨주세요"
+      : "은혜받은 말씀 한 구절과 나눔을 남겨주세요";
+    const button = createPrayerActionButton(getWordRoomType(room) === "prayer" ? "기도 나눔 남기기" : "말씀 나눔 남기기", "primary-button", () => saveWordRoomPlanComment(room, plan, textarea, container));
+    container.append(textarea, button);
+  }
   for (const item of snapshot.docs) {
     const comment = { id: item.id, ...item.data() };
     const row = document.createElement("article");
     row.className = "word-room-comment";
+    row.dataset.commentId = comment.id;
     const meta = document.createElement("strong");
     meta.textContent = comment.authorDisplay;
     const commentMeta = document.createElement("div");
@@ -4383,7 +4438,7 @@ async function renderWordRoomPlanComments(room, plan, container) {
       if (mineSnapshot.exists()) mine = mineSnapshot.data();
     }
     [["amen", "🙌 아멘", "reactionAmenCount"], ["grace", "❤️ 은혜받았어요", "reactionGraceCount"]].forEach(([type, label, field]) => {
-      const button = createPrayerActionButton(label + " " + (comment[field] || 0), "secondary-button word-room-reaction-button" + (mine[type] ? " active" : ""), () => toggleWordRoomCommentReaction(room, plan, comment, type, container));
+      const button = createPrayerActionButton(formatReactionLabel(label, comment[field]), "secondary-button word-room-reaction-button" + (mine[type] ? " active" : ""), () => toggleWordRoomCommentReaction(room, plan, comment, type, container));
       button.disabled = !isMember || comment.uid === auth.currentUser.uid;
       reactions.append(button);
     });
@@ -4391,15 +4446,14 @@ async function renderWordRoomPlanComments(room, plan, container) {
     if (comment.uid === auth.currentUser.uid || canManageWordRoom(room)) row.append(createPrayerActionButton("× 삭제", "compact-action-button", () => deleteWordRoomPlanComment(room, plan, comment, container)));
     container.append(row);
   }
-  if (!isMember) return;
-  const textarea = document.createElement("textarea");
-  textarea.maxLength = 1000;
-  textarea.rows = 3;
-  textarea.placeholder = getWordRoomType(room) === "prayer"
-    ? "함께 나눌 기도 제목이나 기도 내용을 남겨주세요"
-    : "은혜받은 말씀 한 구절과 나눔을 남겨주세요";
-  const button = createPrayerActionButton(getWordRoomType(room) === "prayer" ? "기도 나눔 남기기" : "말씀 나눔 남기기", "primary-button", () => saveWordRoomPlanComment(room, plan, textarea, container));
-  container.append(textarea, button);
+
+  const targetRow = [...container.querySelectorAll(".word-room-comment")]
+    .find((row) => row.dataset.commentId === pendingWordRoomCommentId);
+  if (targetRow) {
+    pendingWordRoomCommentId = null;
+    targetRow.classList.add("highlighted");
+    targetRow.scrollIntoView({ block: "center" });
+  }
 }
 
 async function loadWordRoomPlans(room) {
@@ -4462,11 +4516,17 @@ async function changeWordRoomPlanDate(offset) {
   if (!room || showAllWordRoomPlans) return;
   if (getWordRoomType(room) === "word" && offset > 0 &&
       localDateKey(wordRoomPlanDate) >= getTodayDateKey()) return;
-  wordRoomPlanDate = new Date(
+  await showWordRoomPlanDate(new Date(
     wordRoomPlanDate.getFullYear(),
     wordRoomPlanDate.getMonth(),
     wordRoomPlanDate.getDate() + offset
-  );
+  ));
+}
+
+async function showWordRoomPlanDate(date) {
+  const room = wordRoomCache.get(currentWordRoomId);
+  if (!room) return;
+  wordRoomPlanDate = date;
   try {
     await loadWordRoomPlans(room);
   } catch {
@@ -4711,7 +4771,7 @@ async function renderWordRoomPrayerTopicCard(room, topicId, existingCard = null)
     if (mineSnapshot.exists()) mine = mineSnapshot.data();
   }
   [["amen", "🙌 아멘", "reactionAmenCount"], ["prayer", "🙏 함께 기도해요", "reactionPrayerCount"]].forEach(([type, label, field]) => {
-    const button = createPrayerActionButton(label + " " + (topic[field] || 0), "secondary-button word-room-reaction-button" + (mine[type] ? " active" : ""), () => toggleWordRoomPrayerTopicReaction(room, topic, type, card));
+    const button = createPrayerActionButton(formatReactionLabel(label, topic[field]), "secondary-button word-room-reaction-button" + (mine[type] ? " active" : ""), () => toggleWordRoomPrayerTopicReaction(room, topic, type, card));
     button.disabled = !isMember || topic.uid === auth.currentUser.uid; reactions.append(button);
   });
   card.append(reactions);
@@ -4735,7 +4795,7 @@ async function loadWordRoomPrayerTopics(room) {
   for (const item of snapshot.docs) list.append(await renderWordRoomPrayerTopicCard(room, item.id));
 }
 
-async function openWordRoom(roomId) {
+async function openWordRoom(roomId, { date = new Date(), commentId = null } = {}) {
   const room = wordRoomCache.get(roomId);
   if (!room) {
     return;
@@ -4743,7 +4803,8 @@ async function openWordRoom(roomId) {
 
   currentWordRoomId = roomId;
   showAllWordRoomPlans = false;
-  wordRoomPlanDate = new Date();
+  wordRoomPlanDate = date;
+  pendingWordRoomCommentId = commentId;
   document.getElementById("word-room-detail-name").textContent =
     room.name;
   document.getElementById("word-room-detail-description").textContent =
@@ -4865,25 +4926,6 @@ function formatHomeActivityDate(timestamp) {
   });
 }
 
-async function loadHomeBibleSummary() {
-  const row = document.querySelector(".home-bible-summary");
-  const text = document.getElementById("home-bible-summary-text");
-  if (!row || !text || !auth.currentUser) return;
-
-  const status = await getTodayCommunityBibleStatus();
-  const completed = status.currentUserCompleted;
-  const count = status.count;
-
-  row.dataset.completed = String(completed);
-  if (completed) {
-    text.textContent = `오늘 ${count}명이 읽었어요 · 나도 참여했어요`;
-  } else if (count === 0) {
-    text.textContent = "오늘은 아직 첫 말씀체크를 기다리고 있어요.";
-  } else {
-    text.textContent = `오늘 ${count}명이 읽었어요 · 나는 아직 미체크`;
-  }
-}
-
 async function loadHomeLatestGratitude() {
   const meta = document.getElementById("home-latest-gratitude-meta");
   const content = document.getElementById("home-latest-gratitude-content");
@@ -4906,19 +4948,176 @@ async function loadHomeLatestGratitude() {
   content.textContent = latest.content;
 }
 
+async function getMyTodayWordRooms({ includeShares = false } = {}) {
+  const todayKey = getTodayDateKey();
+  const yesterdayKey = localDateKey(getPreviousWordRoomPlanDate(new Date()));
+  const roomsSnapshot = await getDocs(query(
+    collection(db, "wordRooms"),
+    where("memberUids", "array-contains", auth.currentUser.uid)
+  ));
+  const rooms = roomsSnapshot.docs
+    .map((roomDocument) => ({ id: roomDocument.id, ...roomDocument.data() }))
+    .filter((room) => getWordRoomType(room) === "word")
+    .sort((first, second) =>
+      (second.createdAt?.toMillis?.() || 0) - (first.createdAt?.toMillis?.() || 0)
+    );
+
+  return Promise.all(rooms.map(async (room) => {
+    const plansSnapshot = await getDocs(query(
+      collection(db, "wordRooms", room.id, "plans"),
+      where("date", ">=", yesterdayKey),
+      where("date", "<=", todayKey),
+      orderBy("date", "desc"),
+      limit(20)
+    ));
+    const plans = plansSnapshot.docs.map((planDocument) => ({
+      id: planDocument.id,
+      ...planDocument.data()
+    }));
+    return {
+      room,
+      passages: plans.filter((plan) => plan.date === todayKey).map((plan) => plan.passage),
+      share: includeShares ? await getRecentWordRoomShare(room, plans) : null
+    };
+  }));
+}
+
+async function getRecentWordRoomShare(room, plans) {
+  try {
+    const shares = await Promise.all(plans.map(async (plan) => {
+      const commentsSnapshot = await getDocs(query(
+        collection(db, "wordRooms", room.id, "plans", plan.id, "comments"),
+        orderBy("createdAt", "desc"),
+        limit(5)
+      ));
+      // 다른 분의 이야기를 보여 주는 자리라 내 글은 제외합니다.
+      const other = commentsSnapshot.docs.find((commentDocument) =>
+        commentDocument.data().uid !== auth.currentUser.uid
+      );
+      return other && { id: other.id, planDate: plan.date, ...other.data() };
+    }));
+    return shares.filter(Boolean).sort((first, second) =>
+      (second.createdAt?.toMillis?.() || 0) - (first.createdAt?.toMillis?.() || 0)
+    )[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+function openWordRoomFromHome(room, options) {
+  wordRoomCache.set(room.id, room);
+  return openWordRoom(room.id, options);
+}
+
+function createHomeRecentShare(room, share) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "home-recent-share";
+  const author = document.createElement("strong");
+  author.textContent = share.authorDisplay;
+  const content = document.createElement("span");
+  content.textContent = share.content;
+  button.append(author, " ", content);
+  button.addEventListener("click", () => openWordRoomFromHome(room, {
+    date: new Date(share.planDate + "T00:00:00"),
+    commentId: share.id
+  }));
+  return button;
+}
+
+function createHomeTodayWordRow({ room, passages }) {
+  const row = document.createElement("button");
+  row.type = "button";
+  row.className = "home-community-row";
+  row.addEventListener("click", () => openWordRoomFromHome(room));
+
+  const icon = document.createElement("span");
+  icon.className = "home-community-icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.textContent = "📖";
+
+  const copy = document.createElement("span");
+  copy.className = "home-community-copy";
+  const heading = document.createElement("span");
+  heading.className = "home-today-word-label";
+  const label = document.createElement("span");
+  label.textContent = room.name;
+  const badge = document.createElement("span");
+  badge.className = "word-room-unread-badge";
+  badge.hidden = true;
+  heading.append(label, badge);
+  const passage = document.createElement("strong");
+  passage.className = "home-today-word-passage";
+  passage.textContent = passages.length > 0
+    ? passages.join(", ")
+    : "오늘 등록된 말씀이 없어요";
+  copy.append(heading, passage);
+
+  const arrow = document.createElement("span");
+  arrow.className = "home-community-arrow";
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.textContent = "›";
+
+  row.append(icon, copy, arrow);
+  loadWordRoomUnreadCount(room, badge);
+  return row;
+}
+
+async function loadHomeTodayWord() {
+  const section = document.getElementById("home-today-word");
+  const request = ++homeTodayWordRequest;
+  try {
+    const entries = await getMyTodayWordRooms({ includeShares: true });
+    if (request !== homeTodayWordRequest) return;
+    // 모임방이 여러 개여도 길어지지 않게, 오늘 말씀이 있는 방을 우선 보여 줍니다.
+    const plannedEntries = entries.filter((entry) => entry.passages.length > 0);
+    const visibleEntries = plannedEntries.length > 0 ? plannedEntries : entries;
+    const heading = document.createElement("div");
+    heading.className = "home-community-summary-heading";
+    const title = document.createElement("h2");
+    title.textContent = "오늘 말씀";
+    heading.append(title);
+    if (visibleEntries.length > 1) {
+      const guide = document.createElement("span");
+      guide.textContent = "모임방을 골라 주세요";
+      heading.append(guide);
+    }
+    section.replaceChildren(heading, ...visibleEntries.flatMap((entry) => [
+      createHomeTodayWordRow(entry),
+      ...(entry.share ? [createHomeRecentShare(entry.room, entry.share)] : [])
+    ]));
+    section.hidden = entries.length === 0;
+  } catch {
+    // 불러오지 못하면 숨기고, 아래의 모임방 메뉴로 들어갈 수 있게 둡니다.
+    if (request === homeTodayWordRequest) section.hidden = true;
+  }
+}
+
+async function openTodayWordFromNotification() {
+  let entries;
+  try {
+    entries = (await getMyTodayWordRooms()).filter((entry) => entry.passages.length > 0);
+  } catch {
+    return;
+  }
+  // 그사이 다른 화면으로 이동했다면 화면을 바꾸지 않습니다.
+  if (!document.getElementById("home-screen").classList.contains("active")) return;
+  if (entries.length === 0) {
+    await openBibleCheck();
+  } else if (entries.length === 1) {
+    await openWordRoomFromHome(entries[0].room);
+  }
+  // 오늘 말씀이 있는 방이 여러 개면 홈에서 고를 수 있게 둡니다.
+}
+
 async function loadHomeCommunitySummary() {
   if (!auth.currentUser || currentUserProfile?.approved !== true) return;
 
-  const [bibleResult, gratitudeResult] = await Promise.allSettled([
-    loadHomeBibleSummary(),
-    loadHomeLatestGratitude()
-  ]);
+  void loadHomeTodayWord();
 
-  if (bibleResult.status === "rejected") {
-    document.getElementById("home-bible-summary-text").textContent =
-      "참여 현황을 불러오지 못했어요. 눌러서 확인해주세요.";
-  }
-  if (gratitudeResult.status === "rejected") {
+  try {
+    await loadHomeLatestGratitude();
+  } catch {
     document.getElementById("home-latest-gratitude-meta").textContent = "";
     document.getElementById("home-latest-gratitude-content").textContent =
       "최근 나눔을 불러오지 못했어요. 눌러서 확인해주세요.";
@@ -5748,6 +5947,9 @@ document.addEventListener("visibilitychange", () => {
     setDailyMessage();
     syncManagementPanelScrollLock();
     void syncDailyNotificationRegistration();
+    if (document.getElementById("home-screen").classList.contains("active")) {
+      void loadHomeCommunitySummary();
+    }
   }
 });
 

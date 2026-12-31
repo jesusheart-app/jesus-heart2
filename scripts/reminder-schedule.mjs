@@ -1,12 +1,5 @@
-const reminderTimes = Object.freeze([
-  { hour: 21, minute: 7 },
-  { hour: 9, minute: 17 },
-  { hour: 14, minute: 23 },
-  { hour: 19, minute: 37 },
-  { hour: 10, minute: 41 },
-  { hour: 16, minute: 13 },
-  { hour: 15, minute: 29 }
-]);
+// GitHub이 예약을 하루 몇 번만 실행하는 날이 많아, 아침 8시 이후 첫 실행에서 바로 보냅니다.
+const reminderStartHour = 8;
 
 const weekdayNumbers = Object.freeze({
   Sun: 0,
@@ -46,11 +39,9 @@ export function koreanDateTime(date = new Date()) {
 
 export function reminderRunState(date = new Date()) {
   const korea = koreanDateTime(date);
-  const target = reminderTimes[korea.weekday];
   const currentMinutes = korea.hour * 60 + korea.minute;
-  const targetMinutes = target.hour * 60 + target.minute;
 
-  if (currentMinutes < targetMinutes) {
+  if (korea.hour < reminderStartHour) {
     return { ...korea, shouldSend: false, reason: "before-reminder-time" };
   }
 

@@ -11,15 +11,17 @@ test("한국 날짜와 요일을 기준으로 판단한다", () => {
   });
 });
 
-test("요일별 예정 시각 전에는 보내지 않고 이후에는 보낸다", () => {
-  assert.equal(
-    reminderRunState(new Date("2026-09-16T10:36:00Z")).reason,
-    "before-reminder-time"
-  );
-  assert.equal(
-    reminderRunState(new Date("2026-09-16T10:37:00Z")).reason,
-    "due"
-  );
+test("매일 아침 8시 전에는 보내지 않고 이후에는 보낸다", () => {
+  for (let day = 14; day <= 20; day += 1) {
+    assert.equal(
+      reminderRunState(new Date(`2026-09-${day - 1}T22:59:00Z`)).reason,
+      "before-reminder-time"
+    );
+    assert.equal(
+      reminderRunState(new Date(`2026-09-${day - 1}T23:00:00Z`)).reason,
+      "due"
+    );
+  }
 });
 
 test("금요일 20시부터 22시 전까지는 보내지 않는다", () => {

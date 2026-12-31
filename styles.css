@@ -324,30 +324,34 @@
     }
 
     .welcome-card {
-      padding: 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 2px 10px;
+      padding: 11px 16px;
       margin-bottom: 14px;
 
-      border-radius: 24px;
+      border-radius: 18px;
 
       background: #E9DFCE;
     }
 
     .welcome-card p {
       margin: 0;
-      line-height: 1.7;
-      font-size: 17px;
+      line-height: 1.45;
+      font-size: 14px;
     }
 
+    #daily-message { flex-basis: 100%; }
+
     .welcome-name {
-      margin-bottom: 6px !important;
-      font-size: 20px !important;
+      font-size: 17px !important;
       font-weight: 700;
     }
 
     .welcome-days {
-      margin: 0 0 5px !important;
       color: #6C5844;
-      font-size: 15px !important;
+      font-size: 13px !important;
       font-weight: 750;
     }
 
@@ -445,9 +449,14 @@
       line-height: 1;
     }
 
-    .home-bible-summary[data-completed="true"] {
-      background: #F3F7F0;
-    }
+    .home-today-word { border-color: #CDBBA5; }
+    .home-today-word[hidden] { display: none; }
+    .home-today-word-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #7A6249; font-size: 15px; font-weight: 800; }
+    .home-today-word-label > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .home-today-word .home-community-copy .home-today-word-passage { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
+
+    .home-recent-share { display: -webkit-box; overflow: hidden; width: calc(100% - 71px); margin: 0 12px 12px 59px; padding: 0; border: 0; background: transparent; color: #6F655A; font-size: 14px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .home-recent-share strong { margin-right: 7px; color: #51483F; }
 
     .home-latest-news {
       width: 100%;
@@ -726,6 +735,8 @@
     .prayer-list-guide {
       margin-bottom: 0 !important;
     }
+
+    .prayer-reactions:empty { display: none; }
 
     .prayer-reactions {
       display: flex;
@@ -1949,10 +1960,12 @@
     .word-room-plan-summary-title { display: block; margin-top: 7px; padding-right: 22px; color: #443C34; font-size: 17px; font-weight: 800; }
     .word-room-plan-body { padding: 0 16px 16px; border-top: 1px solid #EEE7DD; }
     .word-room-plan-card p { margin: 12px 0 0 !important; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .word-room-previous-plan-summary { display: grid; gap: 5px; padding: 13px 15px; border: 1px solid #E5DDD2; border-radius: 14px; background: #F5F1EA; }
+    .word-room-previous-plan-summary { width: 100%; font: inherit; text-align: left; cursor: pointer; display: grid; gap: 5px; padding: 13px 15px; border: 1px solid #E5DDD2; border-radius: 14px; background: #F5F1EA; }
     .word-room-previous-plan-date { color: #8A7967; font-size: 12px; font-weight: 700; }
     .word-room-previous-plan-title { display: -webkit-box; overflow: hidden; color: #51483F; font-size: 15px; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .word-room-previous-plan-status { color: #81786D; font-size: 12px; font-weight: 600; }
+    .word-room-previous-plan-link { color: #806D55; font-size: 13px; font-weight: 800; }
+    .word-room-plan-note-text.collapsed { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
     .word-room-active-plan-empty { margin-bottom: 2px; }
     .word-room-plan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
     .word-room-plan-comments { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #E5DDD2; }
@@ -1963,6 +1976,7 @@
     .word-room-bible-check-button.completed:disabled { cursor: default; border-color: #BFD3B8; background: #EDF5EA; color: #42623D; opacity: 1; }
     .word-room-plan-comments textarea { width: 100%; padding: 12px 14px; border: 1px solid #DDD3C7; border-radius: 14px; background: white; font: inherit; }
     .word-room-comment { padding: 13px; border-radius: 12px; background: #F8F5EF; }
+    .word-room-comment.highlighted { box-shadow: inset 0 0 0 2px #CDBBA5; }
     .word-room-comment-meta { display: flex; align-items: baseline; gap: 6px; }
     .word-room-comment-time { color: #81786D; font-size: 11px; font-weight: 500; }
     .word-room-comment p { margin: 7px 0 !important; white-space: pre-wrap; }
@@ -2228,9 +2242,9 @@
       .app-header { padding-left: 16px; padding-right: 16px; }
       .menu-grid { gap: 10px; }
       .home-content { padding-top: 18px; padding-left: 14px; padding-right: 14px; }
-      .welcome-card { padding: 18px; }
       .home-community-summary-heading { padding-left: 14px; padding-right: 14px; }
       .home-community-row { padding-left: 12px; padding-right: 12px; }
+      .home-recent-share { margin-left: 56px; }
       .menu-button { min-height: 104px; padding: 14px 8px; }
       .memory-chunk-button,
       .memory-selected-chunk { width: 100%; justify-content: flex-start; text-align: left; }
