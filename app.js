@@ -4957,7 +4957,10 @@ async function getMyTodayWordRooms() {
   ));
   const rooms = roomsSnapshot.docs
     .map((roomDocument) => ({ id: roomDocument.id, ...roomDocument.data() }))
-    .filter((room) => getWordRoomType(room) === "word");
+    .filter((room) => getWordRoomType(room) === "word")
+    .sort((first, second) =>
+      (second.createdAt?.toMillis?.() || 0) - (first.createdAt?.toMillis?.() || 0)
+    );
 
   return Promise.all(rooms.map(async (room) => {
     const plansSnapshot = await getDocs(query(
@@ -4993,7 +4996,7 @@ function createHomeTodayWordRow({ room, passages }) {
   const heading = document.createElement("span");
   heading.className = "home-today-word-label";
   const label = document.createElement("span");
-  label.textContent = "오늘 말씀 · " + room.name;
+  label.textContent = room.name;
   const badge = document.createElement("span");
   badge.className = "word-room-unread-badge";
   badge.hidden = true;
@@ -5021,7 +5024,20 @@ async function loadHomeTodayWord() {
   try {
     const entries = await getMyTodayWordRooms();
     if (request !== homeTodayWordRequest) return;
-    section.replaceChildren(...entries.map(createHomeTodayWordRow));
+    // 모임방이 여러 개여도 길어지지 않게, 오늘 말씀이 있는 방을 우선 보여 줍니다.
+    const plannedEntries = entries.filter((entry) => entry.passages.length > 0);
+    const visibleEntries = plannedEntries.length > 0 ? plannedEntries : entries;
+    const heading = document.createElement("div");
+    heading.className = "home-community-summary-heading";
+    const title = document.createElement("h2");
+    title.textContent = "오늘 말씀";
+    heading.append(title);
+    if (visibleEntries.length > 1) {
+      const guide = document.createElement("span");
+      guide.textContent = "모임방을 골라 주세요";
+      heading.append(guide);
+    }
+    section.replaceChildren(heading, ...visibleEntries.map(createHomeTodayWordRow));
     section.hidden = entries.length === 0;
   } catch {
     // 불러오지 못하면 숨기고, 아래의 모임방 메뉴로 들어갈 수 있게 둡니다.
