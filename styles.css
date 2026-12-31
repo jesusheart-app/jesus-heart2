@@ -449,10 +449,6 @@
       line-height: 1;
     }
 
-    .home-bible-summary[data-completed="true"] {
-      background: #F3F7F0;
-    }
-
     .home-today-word { border-color: #CDBBA5; }
     .home-today-word[hidden] { display: none; }
     .home-today-word-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #7A6249; font-size: 15px; font-weight: 800; }

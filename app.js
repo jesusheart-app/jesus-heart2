@@ -4908,25 +4908,6 @@ function formatHomeActivityDate(timestamp) {
   });
 }
 
-async function loadHomeBibleSummary() {
-  const row = document.querySelector(".home-bible-summary");
-  const text = document.getElementById("home-bible-summary-text");
-  if (!row || !text || !auth.currentUser) return;
-
-  const status = await getTodayCommunityBibleStatus();
-  const completed = status.currentUserCompleted;
-  const count = status.count;
-
-  row.dataset.completed = String(completed);
-  if (completed) {
-    text.textContent = `오늘 ${count}명이 읽었어요 · 나도 참여했어요`;
-  } else if (count === 0) {
-    text.textContent = "오늘은 아직 첫 말씀체크를 기다리고 있어요.";
-  } else {
-    text.textContent = `오늘 ${count}명이 읽었어요 · 나는 아직 미체크`;
-  }
-}
-
 async function loadHomeLatestGratitude() {
   const meta = document.getElementById("home-latest-gratitude-meta");
   const content = document.getElementById("home-latest-gratitude-content");
@@ -5067,16 +5048,9 @@ async function loadHomeCommunitySummary() {
 
   void loadHomeTodayWord();
 
-  const [bibleResult, gratitudeResult] = await Promise.allSettled([
-    loadHomeBibleSummary(),
-    loadHomeLatestGratitude()
-  ]);
-
-  if (bibleResult.status === "rejected") {
-    document.getElementById("home-bible-summary-text").textContent =
-      "참여 현황을 불러오지 못했어요. 눌러서 확인해주세요.";
-  }
-  if (gratitudeResult.status === "rejected") {
+  try {
+    await loadHomeLatestGratitude();
+  } catch {
     document.getElementById("home-latest-gratitude-meta").textContent = "";
     document.getElementById("home-latest-gratitude-content").textContent =
       "최근 나눔을 불러오지 못했어요. 눌러서 확인해주세요.";
