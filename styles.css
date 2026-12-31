@@ -455,6 +455,9 @@
     .home-today-word-label > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .home-today-word .home-community-copy .home-today-word-passage { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
 
+    .home-recent-share { display: -webkit-box; overflow: hidden; width: calc(100% - 71px); margin: 0 12px 12px 59px; padding: 0; border: 0; background: transparent; color: #6F655A; font-size: 14px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .home-recent-share strong { margin-right: 7px; color: #51483F; }
+
     .home-latest-news {
       width: 100%;
       margin: 0 0 18px;
@@ -732,6 +735,8 @@
     .prayer-list-guide {
       margin-bottom: 0 !important;
     }
+
+    .prayer-reactions:empty { display: none; }
 
     .prayer-reactions {
       display: flex;
@@ -1971,6 +1976,7 @@
     .word-room-bible-check-button.completed:disabled { cursor: default; border-color: #BFD3B8; background: #EDF5EA; color: #42623D; opacity: 1; }
     .word-room-plan-comments textarea { width: 100%; padding: 12px 14px; border: 1px solid #DDD3C7; border-radius: 14px; background: white; font: inherit; }
     .word-room-comment { padding: 13px; border-radius: 12px; background: #F8F5EF; }
+    .word-room-comment.highlighted { box-shadow: inset 0 0 0 2px #CDBBA5; }
     .word-room-comment-meta { display: flex; align-items: baseline; gap: 6px; }
     .word-room-comment-time { color: #81786D; font-size: 11px; font-weight: 500; }
     .word-room-comment p { margin: 7px 0 !important; white-space: pre-wrap; }
@@ -2238,6 +2244,7 @@
       .home-content { padding-top: 18px; padding-left: 14px; padding-right: 14px; }
       .home-community-summary-heading { padding-left: 14px; padding-right: 14px; }
       .home-community-row { padding-left: 12px; padding-right: 12px; }
+      .home-recent-share { margin-left: 56px; }
       .menu-button { min-height: 104px; padding: 14px 8px; }
       .memory-chunk-button,
       .memory-selected-chunk { width: 100%; justify-content: flex-start; text-align: left; }
