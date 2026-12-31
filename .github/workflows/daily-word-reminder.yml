@@ -3,7 +3,7 @@ name: Daily word reminder
 on:
   schedule:
     # GitHub 예약 지연에 대비해 매시 13분과 43분에 확인합니다.
-    # 실제 발송은 스크립트의 한국 시간표와 일일 발송 기록으로 하루 한 번만 처리합니다.
+    # 실제 발송은 한국 시간 아침 8시 이후 첫 실행에서 하루 한 번만 처리합니다.
     - cron: "13,43 * * * *"
   workflow_dispatch:
     inputs:
@@ -31,3 +31,15 @@ jobs:
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           FORCE_SEND: ${{ inputs.force_send || 'false' }}
+
+  # 저장소에 60일 동안 변경이 없으면 GitHub이 예약 실행을 끄므로, 실행할 때마다 켜 둡니다.
+  keep-schedule-enabled:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/daily-word-reminder.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
